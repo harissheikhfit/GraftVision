@@ -1,19 +1,42 @@
 # GraftVision
 
-GraftVision is a planned multi-tenant SaaS platform for digital hair-restoration consultations.
+**Open-source multi-tenant SaaS platform for hair-restoration clinics** — patient
+journeys, consultations, scalp scan capture, surgical planning, doctor approvals,
+and 3D reconstruction, in one system per clinic tenant.
+
+![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)
+![TypeScript](https://img.shields.io/badge/TypeScript-strict-blue.svg)
+![Next.js](https://img.shields.io/badge/Next.js-App%20Router-black.svg)
+![PostgreSQL](https://img.shields.io/badge/PostgreSQL-RLS-336791.svg)
+
+## What it does
+
+- **Patient journeys** — from first consultation through surgery and follow-up,
+  tracked per clinic tenant with strict data isolation.
+- **Scan capture** — real photo uploads with a quality gate, manual region
+  marking on scalp photos, and a graft calculator for surgical planning.
+- **Doctor approvals** — every AI-assisted plan stays a proposal until a doctor
+  imports, edits, accepts, or rejects it. There is no AI "approved" state and
+  no silent auto-retraining.
+- **3D reconstruction** — photo-to-3D planning views, with iPhone LiDAR mesh
+  upload as the v1 path.
+- **Platform operations** — clinic provisioning, subscription-gated access,
+  usage aggregates, encrypted backups with audited restore. Patient data is
+  never deleted for non-payment.
 
 ## Repository Status
 
-`FOUNDATION-001`–`FOUNDATION-005`, `TOOLING-001`–`TOOLING-003`, `UI-FOUNDATION-005`,
-`TENANT-001`–`TENANT-004`, `DB-003`, and `AUDIT-001` provide the runnable monorepo, local-only
-PostgreSQL tenant and RLS-family foundation, private storage-key contract, and append-only audit
-foundation plus deterministic synthetic two-clinic fixtures and a rollback-only tenant isolation
-regression gate. Product features, registration, roles, patient records, clinical workflows,
-scanning, presentation functionality, reports, 3D, and AI have not been implemented.
+Actively developed. 560+ source files and 152 database migrations; the core
+clinical chain (regions, measurement, planning, approvals) is complete and
+clinically reviewed against synthetic demo data. Development and review never
+use real patient data. See [`CONTRIBUTING.md`](CONTRIBUTING.md) for the
+contributor workflow, scope rules, and safety policy, and
+[`SECURITY.md`](SECURITY.md) for reporting vulnerabilities.
 
-This is a development foundation, not a production-ready application. See
-[`CONTRIBUTING.md`](CONTRIBUTING.md) for the complete contributor workflow, scope rules, safety
-policy, and troubleshooting guidance.
+## Tech stack
+
+TypeScript monorepo (pnpm workspaces + Turborepo), Next.js App Router,
+PostgreSQL via Supabase with row-level security, pgTAP database tests, Vitest.
 
 ## Monorepo Layout
 
@@ -487,3 +510,7 @@ Do not use real patient data, clinic credentials, production secrets, or regulat
 - Node.js 22 LTS or Node.js 24+ is available locally.
 - Only the disposable local Supabase database and Auth services are required for AUTH-001.
 - The minimal shared UI placeholder exists only to verify workspace dependency resolution.
+
+## License
+
+[MIT](LICENSE) © Haris Sheikh
