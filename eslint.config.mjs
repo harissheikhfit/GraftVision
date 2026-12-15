@@ -105,6 +105,7 @@ const approvedRawEnvironmentFiles = isRootContext
       "packages/config/src/env/auth.ts",
       "packages/config/src/env/client.ts",
       "packages/config/src/env/database.ts",
+      "packages/config/src/env/security.ts",
       "packages/config/src/env/server.ts",
       "packages/config/src/env/session.ts",
     ]
@@ -114,6 +115,7 @@ const approvedRawEnvironmentFiles = isRootContext
         "src/env/auth.ts",
         "src/env/client.ts",
         "src/env/database.ts",
+        "src/env/security.ts",
         "src/env/server.ts",
         "src/env/session.ts",
       ]

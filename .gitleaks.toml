@@ -1,0 +1,47 @@
+# Gitleaks configuration — SECURITY-003 secret scanning (SECRET-SEC-001).
+#
+# Run locally:  gitleaks detect --source . --config .gitleaks.toml --verbose
+# CI gate:      gitleaks detect --source . --config .gitleaks.toml --no-git
+#
+# Detected exposure triggers immediate revoke/rotation BEFORE cleanup
+# (docs/SECRET_ROTATION_RUNBOOK.md). Never commit `.env` secrets, never paste
+# secrets into tickets or chat.
+
+title = "GraftVision secret scan"
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Synthetic test fixtures and documentation examples"
+paths = [
+  '''supabase/tests/''',
+  '''supabase/seed/''',
+  '''tooling/secret-scan-fixtures/''',
+  '''\.test\.(ts|tsx|mjs|sql)$''',
+  '''docs/SECRET_ROTATION_RUNBOOK\.md''',
+]
+
+[[rules]]
+description = "Supabase service/secret keys"
+id = "supabase-secret-key"
+regex = '''sb_secret_[A-Za-z0-9_-]{20,}'''
+tags = ["supabase", "secret"]
+
+[[rules]]
+description = "GraftVision session signing keys"
+id = "graftvision-signing-key"
+regex = '''(?i)(application_session_signing_key|signing_key)\s*[:=]\s*['"]?[A-Za-z0-9+/=_-]{32,}['"]?'''
+tags = ["signing-key"]
+
+[[rules]]
+description = "Generic high-entropy secret assignment"
+id = "generic-secret-assignment"
+regex = '''(?i)(api[_-]?key|secret|token|password|private[_-]?key)\s*[:=]\s*['"][A-Za-z0-9+/=_-]{24,}['"]'''
+tags = ["generic"]
+
+[[rules]]
+description = "Private key material"
+id = "private-key-block"
+regex = '''-----BEGIN (?:RSA |EC |DSA |OPENSSH )?PRIVATE KEY-----'''
+tags = ["private-key"]
