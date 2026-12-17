@@ -306,6 +306,34 @@ The tests are transactional and synthetic. No audit seed rows, UI, API route, au
 clinical schema, retention deletion, export, support access, remote project, or provider credential
 is included.
 
+## AUDIT-002 clinic audit read views
+
+AUDIT-002 adds the reviewed role-specific read projections that AUDIT-001 deferred. No direct
+`audit_event` RLS policies exist; all reads go through two `SECURITY DEFINER` functions that derive
+clinic and actor from the trusted application session:
+
+- `read_filtered_clinic_audit` — for `AUDIT-PERM-002` holders (Clinic Owner, Clinic Administrator).
+  Tenant (session clinic only), patient (`resource_type = 'patient'`), action, and date filters plus
+  cursor pagination. Actor identity is projected as a masked label (`Clinic user …`).
+- `read_own_clinic_audit` — for staff roles; projects only events the caller authored. Doctors and
+  read-only reviewers are denied with `AUDIT_READ_APPROVAL_REQUIRED` until the explicit-approval
+  workflow their matrix entry requires; patients and presentation users are denied outright.
+
+Every successful read writes an `audit.read` access event (`CLINIC_AUDIT_VIEWED` / `OWN_AUDIT_VIEWED`),
+so audit access is itself audited. The migration also extends the audit catalogue with the
+`audit.read`, `region.archive`, and `region.restore` actions and restores the `scalp_region` /
+`scalp_region_version` resource types. The governed clinic screen lives at
+`apps/web/src/app/(clinic)/clinic/audit` and reads only through the server-only
+`readClinicAudit` / `readOwnClinicAudit` boundaries.
+
+```bash
+corepack pnpm db:test:audit
+```
+
+covers the foundation; the read views have their own suite at
+`supabase/tests/database/audit_clinic_read_views.test.sql` (transactional, synthetic;
+execution needs Docker-capable hardware).
+
 ## TENANT-002 tenant policy families
 
 The third migration adds only reusable functions: immutable owner-only tenant-context setup,
