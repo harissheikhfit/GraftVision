@@ -121,6 +121,157 @@ describe("audit metadata policy", () => {
     expect(validateAuditMetadata(metadata)).toBe(metadata);
   });
 
+  it("accepts SUPPORT-001 grant-request metadata, including a null patient", () => {
+    expect(
+      validateAuditMetadata({
+        duration_hours: 24,
+        engineer_platform_user_id: "87444444-4444-4444-8444-444444444444",
+        module_scope: "patients",
+        patient_id: "87111111-0000-4000-8000-000000000001",
+      }),
+    ).toEqual({
+      duration_hours: 24,
+      engineer_platform_user_id: "87444444-4444-4444-8444-444444444444",
+      module_scope: "patients",
+      patient_id: "87111111-0000-4000-8000-000000000001",
+    });
+
+    expect(
+      validateAuditMetadata({
+        duration_hours: 24,
+        engineer_platform_user_id: "87444444-4444-4444-8444-444444444444",
+        module_scope: "clinic_settings",
+        patient_id: null,
+      }),
+    ).toEqual({
+      duration_hours: 24,
+      engineer_platform_user_id: "87444444-4444-4444-8444-444444444444",
+      module_scope: "clinic_settings",
+      patient_id: null,
+    });
+  });
+
+  it.each([
+    { engineer_platform_user_id: "not-a-uuid" },
+    { engineer_platform_user_id: 42 },
+    { patient_id: "not-a-uuid" },
+    { patient_id: 42 },
+    { patient_id: false },
+    { module_scope: "admin" },
+    { module_scope: "" },
+    { module_scope: 42 },
+    { duration_hours: 0 },
+    { duration_hours: -1 },
+    { duration_hours: 1.5 },
+    { duration_hours: 1_000_001 },
+    { duration_hours: "24" },
+  ])("rejects malformed SUPPORT-001 metadata %s", (metadata) => {
+    expect(() => validateAuditMetadata(metadata)).toThrowError(
+      expect.objectContaining<Partial<AuditWriteError>>({
+        code: "INVALID_AUDIT_METADATA",
+      }),
+    );
+  });
+
+  it.each([
+    { grant_id: "87111111-0000-4000-8000-000000000001" },
+    { expires_at: "2026-10-14T00:00:00+00:00" },
+    { expires_at: "2026-10-14T00:00:00.123456Z" },
+    { action: "view" },
+    { action: "diagnose" },
+    { action: "configure" },
+    { ended_activation_count: 0 },
+    { ended_activation_count: 3 },
+    { annotation_package_id: "87111111-0000-4000-8000-000000000001" },
+    { model_package_id: "87111111-0000-4000-8000-000000000001" },
+    { annotation_kind: "landmark" },
+    { annotation_code: "glabella_reference" },
+    { package_state: "draft" },
+    { package_state: "superseded" },
+    { revision: 3 },
+    { geometry_revision: 2 },
+    { plan_code: "monthly" },
+    { previous_plan_code: "trial" },
+    { quality_state: "verified" },
+    { reason: "Synthetic reason for the test." },
+    { result_revision: 3 },
+    { scan_session_id: "87111111-0000-4000-8000-000000000001" },
+    { asset_id: "87111111-0000-4000-8000-000000000001" },
+  ])("accepts approved metadata key shape %s", (metadata) => {
+    expect(validateAuditMetadata(metadata)).toEqual(metadata);
+  });
+
+  it("accepts the full SUPPORT-001 approve metadata shape", () => {
+    const metadata = {
+      duration_hours: 24,
+      engineer_platform_user_id: "87444444-4444-4444-8444-444444444444",
+      expires_at: "2026-10-21T00:00:00+00:00",
+      module_scope: "patients",
+      patient_id: "87111111-0000-4000-8000-000000000001",
+    };
+
+    expect(validateAuditMetadata(metadata)).toEqual(metadata);
+  });
+
+  it("accepts the full SUPPORT-001 action-log metadata shape", () => {
+    const metadata = {
+      action: "diagnose",
+      grant_id: "87111111-0000-4000-8000-000000000001",
+      module_scope: "scans",
+    };
+
+    expect(validateAuditMetadata(metadata)).toEqual(metadata);
+  });
+
+  it("accepts the full MODEL-001 annotation save metadata shape", () => {
+    const metadata = {
+      annotation_code: "current_hairline",
+      annotation_kind: "curve",
+      annotation_package_id: "87111111-0000-4000-8000-000000000001",
+      geometry_revision: 2,
+      model_package_id: "87222222-0000-4000-8000-000000000002",
+      package_state: "draft",
+      revision: 4,
+    };
+
+    expect(validateAuditMetadata(metadata)).toEqual(metadata);
+  });
+
+  it.each([
+    { grant_id: "not-a-uuid" },
+    { grant_id: 42 },
+    { expires_at: "not-a-timestamp" },
+    { expires_at: "2026-13-99T99:99:99Z" },
+    { expires_at: 42 },
+    { action: "delete" },
+    { action: "clinical_approve" },
+    { action: "" },
+    { action: 42 },
+    { ended_activation_count: -1 },
+    { ended_activation_count: 1.5 },
+    { ended_activation_count: 1_000_001 },
+    { ended_activation_count: "3" },
+    { annotation_package_id: "not-a-uuid" },
+    { model_package_id: 42 },
+    { annotation_kind: "land mark" },
+    { annotation_kind: "" },
+    { annotation_code: "bad code!" },
+    { package_state: "Draft!" },
+    { revision: -1 },
+    { revision: 1_000_001 },
+    { geometry_revision: 1.5 },
+    { result_revision: "3" },
+    { reason: "" },
+    { reason: "   " },
+    { reason: "x".repeat(1001) },
+  ])("rejects malformed metadata for newly approved keys %s", (metadata) => {
+    expect(() => validateAuditMetadata(metadata)).toThrowError(
+      expect.objectContaining<Partial<AuditWriteError>>({
+        code: "INVALID_AUDIT_METADATA",
+      }),
+    );
+  });
+
   it.each([
     "password",
     "secret",

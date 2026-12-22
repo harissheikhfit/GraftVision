@@ -9,6 +9,7 @@ const applicationEnvironmentSchema = z.enum(["local", "test", "staging", "produc
 
 const serverEnvironmentInputSchema = z.object({
   APP_ENV: optionalEnvironmentString.pipe(applicationEnvironmentSchema.optional()),
+  APP_VERSION: optionalEnvironmentString,
   CI: optionalEnvironmentBoolean,
   ENABLE_REAL_RECONSTRUCTION: optionalEnvironmentBoolean,
   NODE_ENV: z.enum(["development", "test", "production"]).default("development"),

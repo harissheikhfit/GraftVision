@@ -28,6 +28,11 @@
       "types": "./src/tenant/index.ts",
       "import": "./src/tenant/index.ts",
       "default": "./src/tenant/index.ts"
+    },
+    "./scan-realtime-contract": {
+      "types": "./src/scan-realtime-contract.ts",
+      "import": "./src/scan-realtime-contract.ts",
+      "default": "./src/scan-realtime-contract.ts"
     }
   },
   "scripts": {

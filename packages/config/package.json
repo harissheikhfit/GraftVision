@@ -45,6 +45,11 @@
       "types": "./src/env/session.ts",
       "import": "./src/env/session.ts",
       "default": "./src/env/session.ts"
+    },
+    "./env/security": {
+      "types": "./src/env/security.ts",
+      "import": "./src/env/security.ts",
+      "default": "./src/env/security.ts"
     }
   },
   "scripts": {
