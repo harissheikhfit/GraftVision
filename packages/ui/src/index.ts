@@ -75,6 +75,7 @@ export { Section, type SectionProps } from "./layout/section";
 export { Stack, type StackProps } from "./layout/stack";
 export { Button, type ButtonProps, type ButtonSize, type ButtonVariant } from "./primitives/button";
 export { Checkbox, type CheckboxProps } from "./primitives/checkbox";
+export { Dialog, DialogTitle, type DialogProps, type DialogVariant } from "./primitives/dialog";
 export { IconButton, type IconButtonProps } from "./primitives/icon-button";
 export { Link, type LinkProps } from "./primitives/link";
 export { RadioGroup, type RadioGroupOption, type RadioGroupProps } from "./primitives/radio-group";

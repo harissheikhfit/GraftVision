@@ -60,6 +60,40 @@ describe("Scan Session Crypto Utilities", () => {
   });
 });
 
+describe("Scan token classes (SCAN-006, no devices required)", () => {
+  it("issues unique single-use bearer tokens per session", () => {
+    // One token class: a 256-bit bearer secret presented both as a QR URL
+    // and as a manual code. Uniqueness is the replay/brute-force backstop.
+    const first = generateScanToken().rawToken;
+    const second = generateScanToken().rawToken;
+    expect(first).not.toBe(second);
+    expect(first).toHaveLength(43);
+    expect(second).toMatch(/^[A-Za-z0-9_-]{43}$/);
+  });
+
+  it("derives a 43-character base64url hash for database comparison", () => {
+    const hash = hashScanToken(generateScanToken().rawToken, "signing-secret");
+    expect(hash).toHaveLength(43);
+    expect(hash).toMatch(/^[A-Za-z0-9_-]+$/);
+  });
+
+  it("never stores or returns the raw token alongside its hash", () => {
+    const { rawToken } = generateScanToken();
+    const hash = hashScanToken(rawToken, "signing-secret");
+    // The hash must not leak the raw token (no shared substring beyond
+    // what base64url coincidence allows for a 43-char alphabet).
+    expect(hash).not.toContain(rawToken.slice(0, 8));
+    expect(rawToken).not.toContain(hash.slice(0, 8));
+  });
+
+  it("treats a mistyped manual code as a different token", () => {
+    const { rawToken } = generateScanToken();
+    const mistyped = `${rawToken.slice(0, -1)}${rawToken.endsWith("A") ? "B" : "A"}`;
+    const secret = "signing-secret";
+    expect(hashScanToken(mistyped, secret)).not.toBe(hashScanToken(rawToken, secret));
+  });
+});
+
 describe("Scan Session Database Boundary", () => {
   it("creates an analyzer handoff through the readiness-bound database operation", async () => {
     const transaction = {

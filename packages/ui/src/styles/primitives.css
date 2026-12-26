@@ -507,3 +507,59 @@
     outline-color: Mark;
   }
 }
+
+/* Dialog primitive (ACCESSIBILITY-001): accessible modal dialog contract. */
+.gv-dialog__backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: calc(var(--gv-layer-overlay) - 1);
+  background: rgb(17 26 33 / 55%);
+  border: 0;
+  padding: 0;
+  cursor: default;
+}
+
+.gv-dialog {
+  position: fixed;
+  z-index: var(--gv-layer-overlay);
+  inset-block-start: max(var(--gv-space-6), 5dvh);
+  inset-inline: 0;
+  margin-inline: auto;
+  inline-size: min(36rem, calc(100% - var(--gv-space-6) * 2));
+  max-block-size: 90dvh;
+  overflow: auto;
+  background: var(--gv-color-surface-elevated);
+  border: var(--gv-border-strong);
+  border-radius: var(--gv-radius-large);
+  box-shadow: var(--gv-shadow-overlay);
+  color: var(--gv-color-text-primary);
+  padding: var(--gv-space-6);
+}
+
+.gv-dialog__title {
+  font-size: var(--gv-font-size-card-title);
+  font-weight: var(--gv-font-weight-semibold);
+  margin: 0 0 var(--gv-space-3);
+  outline: none;
+}
+
+@media (forced-colors: active) {
+  .gv-dialog {
+    border-color: CanvasText;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .gv-dialog__backdrop {
+    animation: gv-dialog-fade-in var(--gv-motion-duration-fast) var(--gv-motion-easing-standard);
+  }
+}
+
+@keyframes gv-dialog-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
