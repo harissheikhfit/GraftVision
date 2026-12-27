@@ -19,7 +19,9 @@ import {
   readPatientProfile,
   readPreliminaryAssessment,
   getConsultationAnalyzerReadiness,
+  listModelPackages,
   readLifecycleEvents,
+  type ModelPackageSummary,
 } from "@graftvision/database";
 import {
   ClinicShell,
@@ -42,6 +44,7 @@ import { ClinicalHistoryPanel } from "./clinical-history-panel";
 import { completeConsultationAction, reopenConsultationAction } from "./completion-actions";
 import { CompletionPanel } from "./completion-panel";
 import { ConsultationWorkspace } from "./consultation-workspace";
+import { ModelViewerSection } from "./model-viewer-section";
 import {
   savePreliminaryAssessmentAction,
   transitionPreliminaryAssessmentReviewAction,
@@ -87,6 +90,7 @@ export default async function ConsultationWorkspacePage({
   let privateNotes: Awaited<ReturnType<typeof readActiveDoctorPrivateNotes>> = [];
   let analyzerReadiness: Awaited<ReturnType<typeof getConsultationAnalyzerReadiness>> = null;
   let lifecycleEvents: Awaited<ReturnType<typeof readLifecycleEvents>> = [];
+  let modelPackages: readonly ModelPackageSummary[] = [];
   let denied = false;
   try {
     [
@@ -98,6 +102,7 @@ export default async function ConsultationWorkspacePage({
       preliminaryAssessment,
       analyzerReadiness,
       lifecycleEvents,
+      modelPackages,
     ] = await Promise.all([
       readConsultation(pool, {
         applicationSessionId: session.id,
@@ -133,6 +138,11 @@ export default async function ConsultationWorkspacePage({
         session.clinicId,
         route.consultationId,
       ),
+      listModelPackages(pool, {
+        applicationSessionId: session.id,
+        consultationId: route.consultationId,
+        providerIdentityId: user.platformUserId,
+      }),
     ]);
     if (consultation?.patientId !== route.patientId) denied = true;
     if (!denied) {
@@ -276,6 +286,11 @@ export default async function ConsultationWorkspacePage({
                 consultationId: consultation.id,
                 patientId: route.patientId,
               })}
+            />
+            <ModelViewerSection
+              consultationId={consultation.id}
+              packages={modelPackages}
+              patientId={route.patientId}
             />
           </>
         )}

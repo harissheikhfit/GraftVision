@@ -30,9 +30,34 @@ export function HighRiskActionForm({
   const [open, setOpen] = useState(false);
   const opener = useRef<HTMLButtonElement>(null);
   const cancel = useRef<HTMLButtonElement>(null);
+  const dialogRef = useRef<HTMLDialogElement>(null);
 
   useEffect(() => {
     if (open) cancel.current?.focus();
+  }, [open]);
+
+  // Use the native modal presentation when the confirmation opens: the UA
+  // then owns focus trapping and background inertness, which plain `open`
+  // does not provide. ACCESSIBILITY-001. Environments without showModal
+  // (older engines, some test harnesses) keep the previous open-attribute
+  // behaviour.
+  useEffect(() => {
+    const dialog = dialogRef.current;
+    if (!open || dialog === null || !dialog.isConnected) return;
+    if (typeof dialog.showModal === "function") {
+      if (!dialog.open) dialog.showModal();
+    } else if (!dialog.open) {
+      dialog.setAttribute("open", "");
+    }
+    const handleCancel = (event: Event) => {
+      event.preventDefault();
+      close();
+    };
+    dialog.addEventListener("cancel", handleCancel);
+    return () => {
+      dialog.removeEventListener("cancel", handleCancel);
+      if (dialog.open && typeof dialog.close === "function") dialog.close();
+    };
   }, [open]);
 
   function close() {
@@ -59,7 +84,7 @@ export function HighRiskActionForm({
           onKeyDown={(event) => {
             if (event.key === "Escape") close();
           }}
-          open
+          ref={dialogRef}
           role="alertdialog"
         >
           <button

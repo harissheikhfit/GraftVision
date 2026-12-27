@@ -17,6 +17,7 @@ const database = vi.hoisted(() => ({
   readPatientProfile: vi.fn(),
   readPreliminaryAssessment: vi.fn(),
   getConsultationAnalyzerReadiness: vi.fn(),
+  listModelPackages: vi.fn(),
   readLifecycleEvents: vi.fn(),
 }));
 
@@ -54,6 +55,7 @@ describe("consultation workspace page", () => {
     database.readMedicalHistory.mockResolvedValue(null);
     database.readPreliminaryAssessment.mockResolvedValue(null);
     database.getConsultationAnalyzerReadiness.mockResolvedValue(null);
+    database.listModelPackages.mockResolvedValue([]);
     database.readLifecycleEvents.mockResolvedValue([]);
     database.readConsultation.mockResolvedValue({
       assignedDoctorPlatformUserId: null,

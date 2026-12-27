@@ -23,12 +23,14 @@
     "next": "16.2.11",
     "qrcode": "1.5.4",
     "react": "19.2.8",
-    "react-dom": "19.2.8"
+    "react-dom": "19.2.8",
+    "three": "^0.186.1"
   },
   "devDependencies": {
     "@graftvision/types": "workspace:*",
     "@types/qrcode": "1.5.5",
     "@types/react": "19.2.17",
-    "@types/react-dom": "19.2.3"
+    "@types/react-dom": "19.2.3",
+    "@types/three": "^0.186.0"
   }
 }

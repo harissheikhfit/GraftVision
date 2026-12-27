@@ -2,7 +2,7 @@
 
 import { useActionState, useEffect, useRef, useState } from "react";
 
-import { Button, InlineMessage } from "@graftvision/ui";
+import { Button, Dialog, DialogTitle, InlineMessage } from "@graftvision/ui";
 
 import type { ConsultationCompletionActionState } from "./completion-actions";
 
@@ -61,42 +61,42 @@ export function ReopenDialog({
   if (!isOpen) return null;
 
   return (
-    <dialog open>
-      <article>
-        <header>
-          <button aria-label="Close" onClick={onClose} />
-          <p>
-            <strong>Reopen Consultation</strong>
-          </p>
-        </header>
+    <Dialog describedBy="reopen-dialog-description" onClose={onClose} open testId="reopen-dialog">
+      <DialogTitle>Reopen Consultation</DialogTitle>
+      <p id="reopen-dialog-description">
+        Reopening returns this consultation to a draft state. A controlled reason is required and
+        the action is logged with the current revision.
+      </p>
 
-        <ActionMessage state={reopenState} />
+      <ActionMessage state={reopenState} />
 
-        <form action={submitReopen}>
-          <input name="expectedRevision" type="hidden" value={consultationRevision} />
-          <input name="idempotencyKey" type="hidden" value={idempotencyKey} />
+      <form action={submitReopen}>
+        <input name="expectedRevision" type="hidden" value={consultationRevision} />
+        <input name="idempotencyKey" type="hidden" value={idempotencyKey} />
 
-          <label>
-            <span>Reason for reopening</span>
-            <select name="reopenReasonCode" required>
-              <option value="" disabled>
-                Select a reason...
+        <label>
+          <span>Reason for reopening</span>
+          <select data-autofocus name="reopenReasonCode" required>
+            <option value="" disabled>
+              Select a reason...
+            </option>
+            {REOPEN_REASONS.map(([value, label]) => (
+              <option key={value} value={value}>
+                {label}
               </option>
-              {REOPEN_REASONS.map(([value, label]) => (
-                <option key={value} value={value}>
-                  {label}
-                </option>
-              ))}
-            </select>
-          </label>
+            ))}
+          </select>
+        </label>
 
-          <footer>
-            <Button disabled={reopenPending} type="submit" variant="primary">
-              Confirm Reopen
-            </Button>
-          </footer>
-        </form>
-      </article>
-    </dialog>
+        <footer>
+          <Button onClick={onClose} type="button" variant="secondary">
+            Cancel
+          </Button>
+          <Button disabled={reopenPending} type="submit" variant="primary">
+            Confirm Reopen
+          </Button>
+        </footer>
+      </form>
+    </Dialog>
   );
 }

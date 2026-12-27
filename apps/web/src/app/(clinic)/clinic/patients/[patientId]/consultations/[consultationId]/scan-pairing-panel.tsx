@@ -1,9 +1,9 @@
 "use client";
 
 import Image from "next/image";
-import { useActionState, useEffect, useRef, useState } from "react";
+import { useActionState, useEffect, useState } from "react";
 
-import { Button, InlineMessage, Section } from "@graftvision/ui";
+import { Button, Dialog, InlineMessage, Section } from "@graftvision/ui";
 
 import {
   createScanPairingAction,
@@ -98,7 +98,6 @@ export function ScanPairingPanel({
   } | null>(null);
   const [previews, setPreviews] = useState<Readonly<Partial<Record<string, string>>>>({});
   const [activePreview, setActivePreview] = useState<number | null>(null);
-  const trigger = useRef<HTMLButtonElement | null>(null);
   const [retakeState, retakeAction, retaking] = useActionState(requestRetakeAction, {});
   const [overrideState, overrideAction, overriding] = useActionState(overrideQualityAction, {});
   const [handoffState, handoffAction, handingOff] = useActionState(createHandoffAction, {});
@@ -158,7 +157,9 @@ export function ScanPairingPanel({
     index: number,
     button: HTMLButtonElement,
   ) => {
-    trigger.current = button;
+    // Keep focus on the opening button until the dialog opens; the Dialog
+    // primitive returns focus here when the preview closes.
+    button.focus();
     const response = await fetch(`/api/scan-sessions/${state.scanSessionId}/media/${assetId}`, {
       cache: "no-store",
       credentials: "same-origin",
@@ -169,20 +170,6 @@ export function ScanPairingPanel({
     setPreviews((current) => ({ ...current, [angle]: result.url }));
     setActivePreview(index);
   };
-
-  useEffect(() => {
-    if (activePreview === null) return;
-    const close = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
-        setActivePreview(null);
-        trigger.current?.focus();
-      }
-    };
-    window.addEventListener("keydown", close);
-    return () => {
-      window.removeEventListener("keydown", close);
-    };
-  }, [activePreview]);
 
   return (
     <Section heading="Phone pairing">
@@ -233,6 +220,18 @@ export function ScanPairingPanel({
             ? `Current step: ${capture.currentStep.replaceAll("_", " ")}.`
             : "Preparing capture guidance."}
         </InlineMessage>
+      ) : null}
+      {state.scanSessionId && (effectiveStatus === "paired" || effectiveStatus === "created") ? (
+        <p>
+          <a
+            href={`/clinic/patients/${patientId}/consultations/${consultationId}/scan/${state.scanSessionId}`}
+            rel="noreferrer"
+            target="_blank"
+          >
+            Open the guided capture screen
+          </a>{" "}
+          on this device or the clinic phone to take the seven scalp photos.
+        </p>
       ) : null}
       {capture ? (
         <div aria-live="polite">
@@ -379,35 +378,43 @@ export function ScanPairingPanel({
         </Section>
       ) : null}
       {activePreview !== null && activePreviewAngle ? (
-        <div aria-label="Secure scan preview" aria-modal="true" role="dialog">
-          <Button
-            onClick={() => {
-              setActivePreview(null);
-              trigger.current?.focus();
-            }}
-            type="button"
-            variant="secondary"
-          >
-            Close preview
-          </Button>
-          <Button
-            onClick={() => {
-              setActivePreview((activePreview + previewAngles.length - 1) % previewAngles.length);
-            }}
-            type="button"
-            variant="quiet"
-          >
-            Previous angle
-          </Button>
-          <Button
-            onClick={() => {
-              setActivePreview((activePreview + 1) % previewAngles.length);
-            }}
-            type="button"
-            variant="quiet"
-          >
-            Next angle
-          </Button>
+        <Dialog
+          label={`Secure scan preview — ${activePreviewAngle.replaceAll("_", " ")}`}
+          onClose={() => {
+            setActivePreview(null);
+          }}
+          open
+          testId="scan-preview-dialog"
+        >
+          <div>
+            <Button
+              onClick={() => {
+                setActivePreview(null);
+              }}
+              type="button"
+              variant="secondary"
+            >
+              Close preview
+            </Button>
+            <Button
+              onClick={() => {
+                setActivePreview((activePreview + previewAngles.length - 1) % previewAngles.length);
+              }}
+              type="button"
+              variant="quiet"
+            >
+              Previous angle
+            </Button>
+            <Button
+              onClick={() => {
+                setActivePreview((activePreview + 1) % previewAngles.length);
+              }}
+              type="button"
+              variant="quiet"
+            >
+              Next angle
+            </Button>
+          </div>
           {previews[activePreviewAngle] ? (
             <Image
               alt={`Secure ${activePreviewAngle.replaceAll("_", " ")} preview`}
@@ -421,7 +428,7 @@ export function ScanPairingPanel({
               Close and reopen this preview to request a fresh link.
             </InlineMessage>
           )}
-        </div>
+        </Dialog>
       ) : null}
       {state.message ? (
         <InlineMessage announce title="Scan pairing" variant="error">

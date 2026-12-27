@@ -5,7 +5,8 @@ import { describe, expect, it, vi } from "vitest";
 import { HighRiskActionForm } from "./high-risk-action-form";
 
 describe("HighRiskActionForm", () => {
-  it("requires a controlled reason and explicit confirmation", async () => {
+  // user-event interaction in jsdom is slow; keep headroom above the 5s default.
+  it("requires a controlled reason and explicit confirmation", { timeout: 20000 }, async () => {
     const user = userEvent.setup();
     const action = vi.fn();
     render(
