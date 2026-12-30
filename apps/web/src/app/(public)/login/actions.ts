@@ -1,5 +1,6 @@
 "use server";
 
+import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 
 import { normaliseLoginInput } from "@graftvision/auth";
@@ -8,12 +9,27 @@ import {
   authErrorMessages,
   AuthBoundaryError,
   createRequestAuthClient,
+  defaultLoginAttemptTracker,
   establishApplicationSession,
   getDeviceContext,
   getLoginUser,
+  hashClientIp,
+  LoginAttemptTracker,
   selectLoginAuthority,
   signOutSafely,
 } from "@graftvision/auth/server";
+
+/**
+ * SECURITY-002 — Best-effort client IP for the brute-force composite key.
+ * Only the SHA-256 hash is ever used; the raw address is never stored.
+ */
+async function loginAttemptContext(email: string): Promise<{ key: string; ipHash: string }> {
+  const headerList = await headers();
+  const forwarded = headerList.get("x-forwarded-for");
+  const ip = forwarded?.split(",")[0]?.trim() || headerList.get("x-real-ip")?.trim() || null;
+  const ipHash = hashClientIp(ip);
+  return { key: LoginAttemptTracker.compositeKey(email, ipHash), ipHash };
+}
 
 export async function loginAction(
   _previousState: AuthActionState,
@@ -29,11 +45,20 @@ export async function loginAction(
     };
   }
 
+  // SECURITY-002: progressive brute-force delay on the (identity, IP) key.
+  // Unknown identities are delayed identically — no enumeration.
+  const attempt = await loginAttemptContext(validation.input.email);
+  const delayMs = defaultLoginAttemptTracker.delayFor(attempt.key);
+  if (delayMs > 0) {
+    await new Promise((resolve) => setTimeout(resolve, delayMs));
+  }
+
   try {
     const client = await createRequestAuthClient();
     const { error } = await client.auth.signInWithPassword(validation.input);
 
     if (error) {
+      defaultLoginAttemptTracker.recordFailure(attempt.key, { ipHash: attempt.ipHash });
       return {
         code: "AUTH_INVALID_CREDENTIALS",
         message: authErrorMessages.AUTH_INVALID_CREDENTIALS,
@@ -65,6 +90,8 @@ export async function loginAction(
         userAgentHash: device.userAgentHash,
       });
       destination = authority.destination;
+      // SECURITY-002: credential success clears the brute-force budget.
+      defaultLoginAttemptTracker.recordSuccess(attempt.key);
     } catch (error) {
       await signOutSafely(client).catch(() => undefined);
       const code =

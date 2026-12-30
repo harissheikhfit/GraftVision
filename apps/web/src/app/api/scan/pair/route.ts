@@ -7,6 +7,7 @@ import {
   getActiveApplicationSession,
   getCurrentUser,
   requireVerifiedAuthSession,
+  withRateLimit,
 } from "@graftvision/auth/server";
 import { getSessionEnvironment } from "@graftvision/config/env/session";
 import { createDatabasePool, hashScanToken, redeemScanSessionToken } from "@graftvision/database";
@@ -39,6 +40,11 @@ export function OPTIONS() {
 export async function POST(request: NextRequest) {
   if (request.headers.get("origin") !== scanOrigin)
     return response({ error: "SCAN_PAIRING_DENIED" }, 403);
+  // SECURITY-002: pairing-redemption abuse budget (proposed; see docs/RATE_LIMIT_CATALOGUE.md).
+  const limited = withRateLimit(request, {
+    config: { keyPrefix: "scan.pair", max: 20, windowMs: 600_000 },
+  });
+  if (limited) return limited;
   let token = "";
   try {
     const body: unknown = await request.json();

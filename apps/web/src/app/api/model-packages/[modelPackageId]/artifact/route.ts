@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 
 import {
+  createPrivateModelObjectUrl,
   createPrivateReconstructionArtifactUrl,
   createRequestAuthClient,
   getActiveApplicationSession,
@@ -48,9 +49,12 @@ export async function GET(
           : model.model_mode === "surface_mesh"
             ? "mesh.glb"
             : "model.glb";
-      const url = await createPrivateReconstructionArtifactUrl(
-        `reconstruction/artifacts/${model.artifact_id}/${extension}`,
-      );
+      const url =
+        model.source_kind === "direct_upload" && model.upload_object_key
+          ? await createPrivateModelObjectUrl(model.upload_object_key)
+          : await createPrivateReconstructionArtifactUrl(
+              `reconstruction/artifacts/${model.artifact_id}/${extension}`,
+            );
       return NextResponse.json({ url }, { headers: { "cache-control": "private, no-store" } });
     } finally {
       await pool.end().catch(() => undefined);

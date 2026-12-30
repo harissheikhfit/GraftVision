@@ -1,12 +1,21 @@
 import { NextResponse, type NextRequest } from "next/server";
 
-import { createRequestAuthClient, lockCurrentApplicationSession } from "@graftvision/auth/server";
+import {
+  assertSameOrigin,
+  createRequestAuthClient,
+  lockCurrentApplicationSession,
+  withRateLimit,
+} from "@graftvision/auth/server";
+
+/** SECURITY-002: lock-endpoint abuse budget (proposed; see docs/RATE_LIMIT_CATALOGUE.md). */
+const LOCK_RATE_LIMIT = { keyPrefix: "session.lock", max: 30, windowMs: 60_000 } as const;
 
 export async function POST(request: NextRequest) {
-  const origin = request.headers.get("origin");
-  if (origin === null || origin !== request.nextUrl.origin) {
-    return NextResponse.json({ error: "REQUEST_DENIED" }, { status: 403 });
-  }
+  const denied = assertSameOrigin(request);
+  if (denied) return denied;
+
+  const limited = withRateLimit(request, { config: LOCK_RATE_LIMIT });
+  if (limited) return limited;
 
   const client = await createRequestAuthClient();
   const { data, error } = await client.auth.getUser();

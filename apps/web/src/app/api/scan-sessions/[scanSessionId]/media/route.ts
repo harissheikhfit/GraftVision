@@ -13,10 +13,14 @@ import {
   assessScanTechnicalMetrics,
   authoriseScanCaptureUpload,
   createDatabasePool,
+  finaliseMediaAsset,
+  hasValidSignature,
   isDuplicateScanCaptureChecksum,
+  readImageDimensions,
   readScanPackageReadiness,
   registerScanCaptureAsset,
   saveScanQualityResult,
+  stripPrivacyMetadata,
 } from "@graftvision/database";
 import type { ScanTechnicalImageMetrics } from "@graftvision/types";
 
@@ -46,50 +50,10 @@ function response(body: Record<string, unknown>, status: number): NextResponse {
   });
 }
 
-function hasValidSignature(bytes: Uint8Array, type: string): boolean {
-  if (type === "image/jpeg") return bytes[0] === 0xff && bytes[1] === 0xd8;
-  if (type === "image/png")
-    return bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4e && bytes[3] === 0x47;
-  return (
-    new TextDecoder().decode(bytes.subarray(0, 4)) === "RIFF" &&
-    new TextDecoder().decode(bytes.subarray(8, 12)) === "WEBP"
-  );
-}
-
-function readImageDimensions(
-  bytes: Uint8Array,
-  type: string,
-): { height: number; width: number } | null {
-  if (type === "image/png" && bytes.length >= 24)
-    return {
-      height: new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength).getUint32(20),
-      width: new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength).getUint32(16),
-    };
-  if (type === "image/jpeg") {
-    for (let offset = 2; offset + 9 < bytes.length;) {
-      if (bytes[offset] !== 0xff) return null;
-      const marker = bytes[offset + 1] ?? 0;
-      const length = ((bytes[offset + 2] ?? 0) << 8) | (bytes[offset + 3] ?? 0);
-      if (length < 2) return null;
-      if (marker >= 0xc0 && marker <= 0xc3)
-        return {
-          height: ((bytes[offset + 5] ?? 0) << 8) | (bytes[offset + 6] ?? 0),
-          width: ((bytes[offset + 7] ?? 0) << 8) | (bytes[offset + 8] ?? 0),
-        };
-      offset += length + 2;
-    }
-  }
-  if (
-    type === "image/webp" &&
-    bytes.length >= 30 &&
-    new TextDecoder().decode(bytes.subarray(12, 16)) === "VP8X"
-  )
-    return {
-      height: 1 + (bytes[24] ?? 0) + ((bytes[25] ?? 0) << 8) + ((bytes[26] ?? 0) << 16),
-      width: 1 + (bytes[21] ?? 0) + ((bytes[22] ?? 0) << 8) + ((bytes[23] ?? 0) << 16),
-    };
-  return null;
-}
+/**
+ * MEDIA-002: signature and dimension probing now live in @graftvision/database
+ * (single source of truth shared with the capture-screen server action).
+ */
 
 function parseTechnicalMetrics(
   value: FormDataEntryValue | null,
@@ -154,12 +118,14 @@ export async function POST(
       file.size > 10_485_760
     )
       return response({ error: "SCAN_MEDIA_INVALID" }, 400);
-    const bytes = new Uint8Array(await file.arrayBuffer());
-    if (!hasValidSignature(bytes, file.type)) return response({ error: "SCAN_MEDIA_INVALID" }, 400);
-    const metrics = parseTechnicalMetrics(
-      form.get("technicalMetrics"),
-      readImageDimensions(bytes, file.type),
-    );
+    // MEDIA-002: signature gate, then privacy sanitisation. Everything downstream
+    // operates on the sanitised bytes so the stored original is privacy-clean.
+    const rawBytes = new Uint8Array(await file.arrayBuffer());
+    if (!hasValidSignature(rawBytes, file.type))
+      return response({ error: "SCAN_MEDIA_INVALID" }, 400);
+    const sanitised = stripPrivacyMetadata(rawBytes, file.type);
+    const bytes = sanitised.bytes;
+    const metrics = parseTechnicalMetrics(form.get("technicalMetrics"), readImageDimensions(bytes));
     if (!metrics) return response({ error: "SCAN_MEDIA_INVALID" }, 400);
 
     const auth = await createRequestAuthClient();
@@ -191,7 +157,7 @@ export async function POST(
       const registered = await registerScanCaptureAsset(pool, {
         applicationSessionId: session.id,
         assetId,
-        byteSize: file.size,
+        byteSize: bytes.length,
         captureRevision,
         checksum,
         idempotencyKey,
@@ -201,6 +167,25 @@ export async function POST(
         scanSessionId: route.scanSessionId,
         step,
       });
+      // MEDIA-002 finalisation: integrity + hygiene verdict on the stored bytes.
+      const finalised = await finaliseMediaAsset(
+        pool,
+        {
+          applicationSessionId: session.id,
+          assetId: registered.assetId,
+          providerIdentityId: user.platformUserId,
+          scanSessionId: route.scanSessionId,
+        },
+        {
+          bytes,
+          declaredMime: file.type as "image/jpeg" | "image/png" | "image/webp",
+          exifStripped: sanitised.stripped,
+          idempotencyKey,
+          objectBytesPresent: true,
+          orientation: sanitised.exifOrientation ?? metrics.orientation,
+        },
+      );
+      if (finalised.status === "rejected") return response({ error: "SCAN_MEDIA_INVALID" }, 400);
       const [duplicateChecksum, readiness] = await Promise.all([
         isDuplicateScanCaptureChecksum(pool, {
           applicationSessionId: session.id,
@@ -237,6 +222,7 @@ export async function POST(
           quality: { reasonCode: assessment.reasonCode, state: assessment.qualityState },
           qualityRevision: quality.revision,
           status: "uploaded",
+          validationStatus: finalised.status,
         },
         200,
       );

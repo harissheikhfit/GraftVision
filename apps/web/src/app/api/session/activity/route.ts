@@ -1,19 +1,21 @@
 import { NextResponse, type NextRequest } from "next/server";
 
 import {
+  assertSameOrigin,
   createRequestAuthClient,
   recordSuccessfulApplicationActivity,
+  withRateLimit,
 } from "@graftvision/auth/server";
 
-function hasSameOrigin(request: NextRequest): boolean {
-  const origin = request.headers.get("origin");
-  return origin !== null && origin === request.nextUrl.origin;
-}
+/** SECURITY-002: heartbeat abuse budget (proposed; see docs/RATE_LIMIT_CATALOGUE.md). */
+const ACTIVITY_RATE_LIMIT = { keyPrefix: "session.activity", max: 60, windowMs: 60_000 } as const;
 
 export async function POST(request: NextRequest) {
-  if (!hasSameOrigin(request)) {
-    return NextResponse.json({ error: "REQUEST_DENIED" }, { status: 403 });
-  }
+  const denied = assertSameOrigin(request);
+  if (denied) return denied;
+
+  const limited = withRateLimit(request, { config: ACTIVITY_RATE_LIMIT });
+  if (limited) return limited;
 
   const client = await createRequestAuthClient();
   const { data, error } = await client.auth.getUser();

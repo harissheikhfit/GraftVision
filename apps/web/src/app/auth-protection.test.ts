@@ -1,7 +1,7 @@
 import { readdir, readFile } from "node:fs/promises";
 import path from "node:path";
 
-import { NextRequest } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { POST as recordActivity } from "./api/session/activity/route";
@@ -15,6 +15,17 @@ const auth = vi.hoisted(() => ({
   recordSuccessfulApplicationActivity: vi.fn(),
   terminateAllOtherSessions: vi.fn(),
   terminateOtherSession: vi.fn(),
+  // Faithful to packages/auth/src/server/csrf.ts: 403 REQUEST_DENIED unless
+  // the Origin header exactly matches the request's own origin.
+  assertSameOrigin: vi.fn((request: NextRequest) => {
+    const requestOrigin = request.headers.get("origin");
+    if (requestOrigin !== null && requestOrigin === request.nextUrl.origin) {
+      return null;
+    }
+    return NextResponse.json({ error: "REQUEST_DENIED" }, { status: 403 });
+  }),
+  // Tests never exercise the rate limiter itself; always allow.
+  withRateLimit: vi.fn(() => null),
 }));
 
 vi.mock("@graftvision/auth/server", () => auth);
@@ -71,9 +82,11 @@ describe("current protected-route inventory", () => {
   it("matches the executable Web route surface and proxy matcher exactly", async () => {
     const appDirectory = path.join(process.cwd(), "src/app");
     await expect(routeFiles(appDirectory)).resolves.toEqual([
+      "(clinic)/clinic/audit/page.tsx",
       "(clinic)/clinic/onboarding/page.tsx",
       "(clinic)/clinic/page.tsx",
       "(clinic)/clinic/patients/[patientId]/consultations/[consultationId]/page.tsx",
+      "(clinic)/clinic/patients/[patientId]/consultations/[consultationId]/scan/[scanSessionId]/page.tsx",
       "(clinic)/clinic/patients/[patientId]/consultations/new/page.tsx",
       "(clinic)/clinic/patients/[patientId]/page.tsx",
       "(clinic)/clinic/patients/[patientId]/privacy/page.tsx",
@@ -82,18 +95,24 @@ describe("current protected-route inventory", () => {
       "(clinic)/clinic/settings/branding/page.tsx",
       "(clinic)/clinic/settings/page.tsx",
       "(clinic)/clinic/staff/page.tsx",
+      "(platform)/platform/overview/page.tsx",
       "(platform)/platform/page.tsx",
       "(public)/locked/page.tsx",
       "(public)/login/page.tsx",
       "(public)/page.tsx",
+      "(public)/present/[sessionId]/page.tsx",
       "(public)/recovery/page.tsx",
       "(public)/update-password/page.tsx",
+      "api/health/live/route.ts",
+      "api/health/ready/route.ts",
       "api/model-packages/[modelPackageId]/artifact/route.ts",
+      "api/present/[sessionId]/route.ts",
       "api/scan-sessions/[scanSessionId]/capture/route.ts",
       "api/scan-sessions/[scanSessionId]/media/[assetId]/route.ts",
       "api/scan-sessions/[scanSessionId]/media/route.ts",
       "api/scan-sessions/[scanSessionId]/status/route.ts",
       "api/scan/pair/route.ts",
+      "api/security/csp-report/route.ts",
       "api/session/activity/route.ts",
       "api/session/lock/route.ts",
       "api/session/revoke-all/route.ts",
