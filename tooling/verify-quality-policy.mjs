@@ -97,7 +97,10 @@ try {
     [markdownFilePattern, sourceFilePattern, structuredFilePattern].sort(),
   );
   assert(Array.isArray(lintStagedConfig[sourceFilePattern]));
-  assert.equal(lintStagedConfig[sourceFilePattern][0], "eslint --fix --max-warnings 0");
+  assert.equal(
+    lintStagedConfig[sourceFilePattern][0],
+    "eslint --fix --no-warn-ignored --max-warnings 0",
+  );
   assert.equal(lintStagedConfig[sourceFilePattern][1], "prettier --write --ignore-unknown");
   assert.equal(lintStagedConfig[structuredFilePattern], "prettier --write --ignore-unknown");
   assert.equal(lintStagedConfig[markdownFilePattern], "prettier --write --ignore-unknown");

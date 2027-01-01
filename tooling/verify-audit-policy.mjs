@@ -32,14 +32,44 @@ async function listFiles(directory) {
 const migrationNames = (await readdir(path.join(rootDirectory, "supabase/migrations"))).filter(
   (name) => name.endsWith(".sql"),
 );
-assert.equal(
-  migrationNames.length,
-  96,
-  "AUDIT-001 remains one migration within the current tenant, audit, session, RBAC, planning, AI-MAP, reconstruction, and scalp-region set.",
+assert(
+  migrationNames.filter((name) => name.includes("audit_foundation")).length === 1,
+  "AUDIT-001 remains exactly one append-only audit foundation migration.",
 );
 
 const auditMigrationName = migrationNames.find((name) => name.includes("audit_foundation"));
 assert(auditMigrationName, "The AUDIT-001 migration must exist.");
+
+// AUDIT-002: domain audit catalogue and role-based read views.
+const auditReadMigrationName = migrationNames.find((name) =>
+  name.includes("audit_clinic_read_views"),
+);
+assert(auditReadMigrationName, "The AUDIT-002 read-view migration must exist.");
+const auditReadMigration = await read(`supabase/migrations/${auditReadMigrationName}`);
+for (const required of [
+  "read_filtered_clinic_audit",
+  "read_own_clinic_audit",
+  "'audit.read'",
+  "AUDIT-PERM-002",
+  "AUDIT_READ_APPROVAL_REQUIRED",
+  "CLINIC_AUDIT_VIEWED",
+  "OWN_AUDIT_VIEWED",
+  "Clinic user ",
+  "security definer",
+  "revoke all on function graftvision_private.read_filtered_clinic_audit",
+  "revoke all on function graftvision_private.read_own_clinic_audit",
+]) {
+  assert(auditReadMigration.includes(required), `AUDIT-002 migration is missing: ${required}.`);
+}
+assert(
+  !/create policy/iu.test(auditReadMigration),
+  "AUDIT-002 adds no direct audit_event RLS policies; reads go through reviewed functions.",
+);
+assert(
+  auditReadMigration.includes("'region.archive'") &&
+    auditReadMigration.includes("'region.restore'"),
+  "AUDIT-002 carries the region archive/restore audit actions.",
+);
 
 const [
   migration,
@@ -251,9 +281,15 @@ for (const file of applicationFiles) {
 }
 
 const appPaths = applicationFiles.map((file) => path.relative(rootDirectory, file).toLowerCase());
+// AUDIT-002 authorises exactly one governed clinic audit screen; every other
+// audit route or screen remains prohibited.
+const allowedAuditPaths = ["apps/web/src/app/(clinic)/clinic/audit/"];
 assert(
-  appPaths.every((file) => !file.includes("/audit")),
-  "AUDIT-001 must not add an audit route or screen.",
+  appPaths.every(
+    (file) =>
+      !file.includes("/audit") || allowedAuditPaths.some((allowed) => file.startsWith(allowed)),
+  ),
+  "Only the governed clinic audit screen may add an audit route.",
 );
 
 for (const dependency of ["@supabase/supabase-js", "@supabase/ssr", "@supabase/storage-js"]) {

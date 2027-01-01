@@ -69,8 +69,8 @@ if (result.issues.length > 0) {
 
 assert.equal(
   result.migrations.length,
-  96,
-  "The current tenant, audit, session, RBAC, authorization, clinic, patient, platform-admin, consultation, scan, reconstruction, planning, AI-map, and scalp-region foundations must contain exactly ninety-six additive migrations.",
+  152,
+  "The tenant, audit, session, RBAC, authorization, clinic, patient, platform-admin, consultation, scan, scan-realtime, reconstruction, planning, AI-map, scalp-region, approval, measurement, AI-planning-proposal, hairline-design, graft-plan, presentation-manifest, presentation-sessions, presentation-display, report, measurement-review, surgery-episode, procedure, followup, comparison, security, support-access, support-audit-followup, model-annotation-audit, entitlement, platform-admin, platform-overview, platform-backup, and region-archive foundations must contain exactly one hundred and fifty-two additive migrations.",
 );
 
 console.log(
