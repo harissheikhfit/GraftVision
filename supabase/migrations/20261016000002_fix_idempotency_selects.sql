@@ -4,6 +4,15 @@
 -- actor_platform_user_id, request_family, idempotency_key), but five
 -- functions selected id from it, failing with 'column "id" does not exist'.
 -- The id was never used; drop it from the selects.
+--
+-- graftvision:dangerous-sql-approved task=APPROVAL-004
+-- graftvision:dangerous-sql-reason The only UPDATEs are the clinical-rule
+--   retirements inside register/retire_clinical_rule, carried forward
+--   unchanged from the APPROVAL-004 material-change migration: platform-owner
+--   authority check, row lock, idempotency ledger, and audit row on every
+--   write. No data is backfilled or deleted by this migration.
+-- graftvision:corrective-plan Forward-fix through an additive migration;
+--   registry versions remain immutable once written.
 
 create or replace function graftvision_private.register_clinical_rule(
   p_session_id uuid,
